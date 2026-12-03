@@ -1,104 +1,84 @@
-# Proposed architecture
+# Architecture
 
-**Status:** conceptual proposal; deployment details are not approved or tested.  
-**Last updated:** 2026-10-28
+**Status:** Accepted platform direction (D20-D23, 2026-12-03). Components below are planned; only Intervals.icu access from Free Edition has been verified (F10).  
+**Last updated:** 2026-12-03
 
-## Responsibilities
-
-| Component | Responsibility | Current choice |
-| --- | --- | --- |
-| Source integration | Make Zepp activity and wellness data available through Intervals.icu | Verified for sample reads |
-| Receiver / collector | Receive webhook events, verify them, query the API where needed, and persist received payloads | Python on an Azure Function (D15, proposed); webhook registration unverified (F03) |
-| Raw file storage | Preserve received payloads and collection metadata | ADLS Gen2 (D09) |
-| Lakehouse processing | Validate, deduplicate, transform, and model data in Delta | PySpark and Delta Lake (D14), in an on-demand Azure Container Apps job (D15, proposed) |
-| Publisher | Publish application-facing outputs consistently | The processing job, for example over JDBC (proposed, F05) |
-| Application database | Store manual records and serve published results | PostgreSQL; Neon Free candidate |
-| Web application | Authenticate the owner, collect manual records, and show results | Django; Vercel Hobby candidate |
-
-## Logical data flow
-
-The nodes below are responsibilities, not selected deployment units. The application-input path into the lakehouse is a proposed later integration.
+## Overview
 
 ```mermaid
 flowchart TD
-    I["Intervals.icu (webhook and API)"] --> C["Receiver / collector"]
-    C --> L["Lakehouse on ADLS: raw files and Delta layers"]
-    C -. "starts" .-> J["PySpark processing job"]
-    J --> L
-    L --> P["Publisher"]
-    P --> A["PostgreSQL: analytical outputs"]
-    A --> W["Django application"]
-    W --> O["PostgreSQL: manual workout records"]
-    O --> W
-    O -. "Proposed ingestion of manual records" .-> L
+    I["Intervals.icu REST API"] -->|"task 1: ingest (Python)"| L["Volume landing: raw JSON, append-only"]
+    L -->|"task 2: PySpark"| B["bronze: raw records + ingestion metadata"]
+    B -->|"task 3: PySpark MERGE"| S["silver: activities, wellness_daily"]
+    S -->|"task 4: Spark SQL"| G["gold: dimensions, facts, weekly aggregates"]
+    G --> D["Dashboard"]
+    S --> D
+    R["GitHub repository"] -->|"Asset Bundle deploy (GitHub Actions)"| J["Databricks Job (daily schedule)"]
+    J -.->|runs| L
 ```
 
-The two PostgreSQL nodes represent logical responsibilities that could share one instance. They do not imply two hosted databases.
+Everything except the source and the repository runs in one Databricks Free Edition workspace.
 
-## Layer intent
+## Responsibilities
 
-| Area | Purpose | Design still required |
-| --- | --- | --- |
-| Raw files | Retain source payloads with acquisition context | Paths, format, naming, retention, completeness signal |
-| Bronze | Preserve source fidelity and ingestion history | Whether raw landing and bronze are separate, metadata and write strategy |
-| Silver | Provide validated, typed, deduplicated records | Keys, updates, time handling, quality rules |
-| Gold | Provide dimensional analytical data and selected metrics | Business questions, fact grains, dimensions, formulas |
-| PostgreSQL serving | Support efficient application queries | Published subset, consistency, ownership and permissions |
-| PostgreSQL operational | Support manual workout and goal records | Normalized model and validation rules |
+| Component | Responsibility | Choice | Status |
+| --- | --- | --- | --- |
+| Source | Activities and daily wellness recorded by Zepp | Intervals.icu API, personal API key, HTTP Basic auth | Reads verified, including from Free Edition (F10) |
+| Ingestion | Request a date window, retry on errors and rate limits, write each response as a file | Python with `requests` in a job task | Planned |
+| Raw storage | Keep responses exactly as received | Unity Catalog managed volume | Planned (F12) |
+| Bronze | Parse responses into rows, keep all fields, add ingestion metadata | PySpark, managed Delta tables | Planned |
+| Silver | Typed, deduplicated, unit-standardized records | PySpark with Delta MERGE | Planned (F13) |
+| Gold | Dimensional model and metrics | Spark SQL, managed Delta tables | Planned; model in [data model](data-model.md) |
+| Orchestration | Run the four tasks in order once a day | Databricks Job, serverless | Planned (F14) |
+| Secrets | Store the API key | Workspace secret scope (D25) | Proposed (F11) |
+| CI/CD | Test on push, deploy the job definition | GitHub Actions and a Databricks Asset Bundle (D26) | Proposed (F15) |
+| Consumption | Show metrics and trends | AI/BI dashboard on the free SQL warehouse (D27) | Proposed (F16) |
 
-Do not add a separate layer only to satisfy terminology. Document the distinction between raw files and bronze once its value is established.
+## Unity Catalog layout
 
-## Collection versus processing triggers
+Free Edition provides one metastore. Names below are proposals and come from configuration (D28).
 
-A storage trigger monitors storage. It does not discover new activities in Intervals.icu by itself. Something must first receive or query source data and write complete files.
+```
+<catalog>
+├── landing   (schema) → volume: raw
+├── bronze    (schema)
+├── silver    (schema)
+└── gold      (schema)
+```
 
-Preferred approach (D10, conditional): Intervals.icu sends an `ACTIVITY_UPLOADED` webhook to an HTTPS endpoint. The endpoint verifies the request, writes the payload to ADLS, returns 2xx, and starts the processing job directly. An Event Grid trigger on blob creation is an alternative way to start the job. Whether a personal account can register a webhook is unverified (F03).
+## Incremental processing
 
-Wellness uses the `WELLNESS_UPDATED` webhook in the same way. A low-frequency safety-net poll catches missed activity or wellness events (Q15).
+Each run requests a lookback window of recent days rather than only "new" records, because activities can be edited or reanalyzed after upload. Silver MERGEs by natural key, so rerunning the same window does not create duplicates (D24). A full backfill uses the same code with a wider window. Because landing is append-only, silver and gold can be rebuilt from landing at any time.
 
-Fallbacks if webhooks are unavailable: scheduled API polling, or GitHub Actions (F09).
+## Platform constraints
 
-Webhook and trigger delivery are not guarantees of one run per event or immediate availability. Webhooks can be retried and duplicated. Processing must track which inputs were handled independently of the trigger.
+- **Serverless only.** Only Spark Connect APIs are supported: no RDD API, no `sparkContext`, and no `cache()` or `persist()`. Python and SQL only.
+- **Restricted outbound internet.** Only trusted domains are reachable. `intervals.icu` was reachable on 2026-12-03 (F10); re-check if ingestion starts failing with connection errors.
+- **Quotas.** A limited number of concurrent job tasks and one small SQL warehouse. The workload is far below these limits.
+- **No custom storage.** Data stays in Databricks-managed storage; ADLS Gen2 is not available in this edition.
+- **No SLA; inactive accounts may be deleted.** The repository and the source API are the recovery path (Q10).
 
-## Application independence
+## Intervals.icu API constraints
 
-Django should query PostgreSQL for already published data. Opening the application should not start a Spark job.
+- Authentication: HTTP Basic with the literal username `API_KEY` and the personal key as password. Athlete `0` means the key owner.
+- Rate limits apply per rolling 15-minute window and per day (reset at midnight UTC), reported in `X-RateLimit-*` headers. Over-limit requests receive HTTP 429 with `Retry-After`. Ingestion must honor `Retry-After` and use backoff.
+- Request date windows (`oldest`, `newest`) rather than single records to keep the number of calls low.
 
-If processing is delayed, the application should retain access to previously published results and show their freshness. The consistency strategy for publishing a new result set is open.
+## Source control and configuration
 
-Manual records belong to the operational application. Published analytical records are owned by the pipeline. The final design should prevent accidental overwriting across these responsibilities.
+Ingestion, transformations, SQL, tests, job definition and bundle configuration live in this repository. Transformation logic lives in importable Python modules so it can be unit-tested outside Databricks; notebooks, if used, are thin entry points.
 
-## Storage and deployment
+Runtime data and secrets never enter Git.
 
-ADLS Gen2 is the lake storage (D09). Processing runs as an on-demand container job rather than a standing cluster (D15, proposed), so compute is billed only while it runs. The choice must pass the [feasibility checks](feasibility.md).
+## Future evolution
 
-Neon Free and Vercel Hobby are hosting candidates. Free plans have quotas and do not establish permanent availability guarantees. Access on demand does not require all compute to remain active continuously.
+- **Azure Databricks with ADLS Gen2:** change catalog and storage configuration (D28).
+- **Personal application:** Django and PostgreSQL for manual workout records (D05, D07), reading published gold outputs.
+- **Webhooks:** the approved Intervals.icu OAuth app could trigger ingestion when freshness matters more.
 
-## Source control
+## References
 
-Keep collector code, transformation code, SQL, Django code, migrations, job definitions, tests, and deployment configuration in this repository as they are introduced.
-
-Container images, infrastructure definitions, and job configuration are versioned alongside the code. The deployment tooling is not yet chosen.
-
-Runtime data and credentials remain outside Git. Use environment configuration or the relevant platform's secret facilities.
-
-## Data protection and cost considerations
-
-The real application requires authentication. Public registration and multi-user features are not required. Select the simplest suitable owner-access mechanism during design.
-
-Health measurements and routes are private. Use synthetic examples in the repository and sanitized operational evidence.
-
-The approved spending ceiling is 20 BRL per month (D16). Prefer free tiers where they exist. Before enabling a paid resource, establish an estimate from current prices, relevant quotas, and how charges are stopped. A budget alert alone is not a spending cap.
-
-## Official references
-
-Provider documentation reviewed during the initial discussion on 2026-10-26; recheck before implementation. Azure and Intervals.icu webhook references were added on 2026-10-28.
-
-- [Intervals.icu API Integration Cookbook (webhooks)](https://forum.intervals.icu/t/intervals-icu-api-integration-cookbook/80090)
-- [Azure Data Lake Storage Gen2 introduction](https://learn.microsoft.com/en-us/azure/storage/blobs/data-lake-storage-introduction)
-- [Azure Container Apps jobs](https://learn.microsoft.com/en-us/azure/container-apps/jobs)
-- [Azure Blob Storage events](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blob-event-overview)
-- [Medallion architecture](https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion)
-- [Django on Vercel](https://vercel.com/docs/frameworks/full-stack/django)
-- [Vercel Hobby](https://vercel.com/docs/plans/hobby)
-- [Neon pricing](https://neon.com/pricing)
+- [Databricks Free Edition limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)
+- [Serverless compute limitations](https://docs.databricks.com/aws/en/compute/serverless/limitations)
+- [Medallion architecture](https://docs.databricks.com/aws/en/lakehouse/medallion)
+- [Intervals.icu API access](https://forum.intervals.icu/t/api-access-to-intervals-icu/609)

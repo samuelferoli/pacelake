@@ -36,6 +36,8 @@ Use meaningful checks appropriate to the change. For documentation, verify inter
 
 Keep portable transformation logic in versioned source files where practical. Document platform-specific behavior. A screenshot of a successful notebook is not a substitute for reproducible source code.
 
+The pipeline runs on Databricks Free Edition serverless compute ([ADR 0001](adr/0001-databricks-free-edition.md)). Do not propose code that uses the RDD API, `sparkContext`, `cache()` or `persist()`, Scala, R, or custom storage locations. Read configuration (catalog, schemas, paths, lookback window) instead of hardcoding it (D28). Read the API key with `dbutils.secrets` (D25).
+
 ## Reporting
 
 Summarize what changed, why, how it was verified, and remaining uncertainties. Distinguish observation from inference and proposals from accepted decisions.

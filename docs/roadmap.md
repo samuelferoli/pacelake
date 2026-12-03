@@ -1,58 +1,38 @@
-# Proposed delivery stages
+# Delivery stages
 
-**Status:** proposal for Samuel's review, not a committed schedule.  
-**Last updated:** 2026-10-28
+**Status:** Stage order accepted with the platform change on 2026-12-03; no dates committed.  
+**Last updated:** 2026-12-03
 
-**Progress:** Stage 0 completed on 2026-10-28. Stage 1 (platform path) is next, beginning with F03. The OAuth app required by F03 was approved on 2026-11-11; authorization and webhook delivery are not yet tested.
+**Progress:** Stage 0 completed on 2026-10-28. The platform changed on 2026-12-03 (ADR 0001). F10 passed. Stage 1 and Stage 2 can run in parallel.
 
-These stages describe learning and delivery order. They are not GitHub milestones yet. No deadlines or effort estimates have been approved.
+Each stage is a GitHub milestone. Issues carry the details.
 
 | Stage | Objective | Completion evidence |
 | --- | --- | --- |
-| 0. Review the foundation | Confirm purpose, scope, responsibilities, and decision ownership | Samuel reviews the brief and corrects the decision register |
-| 1. Verify the platform path | Establish a workable ingestion-to-application route within the spending ceiling | Required feasibility checks pass or alternatives are explicitly accepted |
-| 2. Define the first useful data product | Choose initial business questions, grains, metric definitions, and source contracts | Human-reviewed definitions with examples and missing-value rules |
-| 3. Build one complete data slice | Move a small selected dataset from collection through persisted results | Repeatable collection and processing, observable execution, no duplicate business records on rerun |
-| 4. Add dependable operation | Handle edits, retries, backfill, quality failures, and publication consistency | Relevant failure and recovery scenarios demonstrated |
-| 5. Deliver the personal application | Show published metrics and record manual workout details | Authenticated desktop/mobile use and persisted manual records |
-| 6. Connect manual records to analytics | Include exercise details in selected lakehouse outputs | Changes to manual records propagate according to a documented contract |
-| 7. Prepare portfolio evidence | Make the design and execution understandable and reproducible | English documentation, synthetic examples, demonstration, and honest limitations |
-| Later. Explore LLM assistance | Assess whether generated interpretation adds useful value | A separate accepted scope, cost estimate, grounding approach, and evaluation |
-
-Stages may overlap where useful. For example, a minimal application deployment belongs in feasibility, while complete screens belong later.
+| 0. Review the foundation | Confirm purpose, scope and ownership | Done 2026-10-28 |
+| 1. Verify the Free Edition path | Prove each platform piece with synthetic data (F07, F11-F16) | Checks recorded as passed, or alternatives accepted |
+| 2. Define the first data product | Choose questions, grains, keys, units and formulas (Q01, Q08, Q16, Q17, Q19) | Samuel-approved [data model](data-model.md) with missing-value rules |
+| 3. Ingest to landing | Collect activities and wellness into the landing volume, incremental and backfill (F17) | Repeatable runs; raw files per response; rate limits honored |
+| 4. Bronze and silver | Parse, type, deduplicate and validate | Rerunning the same window leaves row counts unchanged; quality checks pass |
+| 5. Gold and dashboard | Dimensional model, metrics and dashboard | Dashboard answers the Q01 questions from gold |
+| 6. Dependable operation | Scheduled job, CI/CD, failure visibility, recovery | Daily unattended runs; tests on every push; documented rebuild from the API |
+| 7. Portfolio evidence | Make the work understandable and reproducible | README with diagram, decisions, synthetic fixtures, demo media, honest limitations |
+| Later | Application, manual records, Azure migration, LLM | Separate accepted scope |
 
 ## Learning before automation
 
-For each stage, Samuel should be able to explain:
+For each stage Samuel should be able to explain what problem it solves, why the mechanism fits, what inputs and outputs represent, how correctness is checked, and what failure looks like.
 
-- What problem this stage solves.
-- Why the chosen mechanism fits.
-- What the inputs and outputs represent.
-- How correctness is checked.
-- What failure would look like and how it is detected.
+Build the first slice manually in notebooks to understand it, then move the logic into tested modules and automate it.
 
-Automation should follow an understood, repeatable process. Add dependencies and services only when they address a demonstrated need.
+## Not scheduled
 
-## What is deliberately not scheduled yet
+- Django application, manual workout records, PostgreSQL (deferred D05, D07, D11).
+- Webhooks and streaming.
+- Activity streams (second-by-second data).
+- Azure Databricks and ADLS Gen2 migration.
+- LLM features (D13).
 
-- Specific screens, metrics, formulas, or final tables.
-- A collection interval or freshness service-level target.
-- A paid deployment.
-- Streaming infrastructure, multi-user support, or a native mobile app.
-- LLM implementation.
+## Handoff for an implementation task
 
-## First review conversation
-
-Use these prompts to turn the draft into Samuel's plan:
-
-1. What are the first three things you want to learn from your training data?
-2. Which of those can the already observed source fields answer?
-3. What manual input is worth the effort?
-4. What would a successful first end-to-end demonstration look like?
-5. Which feasibility uncertainty should be tested first?
-
-## Handoff for the next implementation task
-
-Before changing code, inspect the repository and the current decision register. Select one accepted stage or feasibility check and agree on its observable result. Preserve unrelated behavior, avoid unnecessary dependencies, and keep the task within its defined scope.
-
-Report the files changed, reasoning, checks actually performed, risks, and unresolved decisions. Do not describe the full project as implementation-ready while required feasibility checks or domain decisions remain open.
+Read the decision register and the relevant issue first. Agree on the observable result, keep the change small, avoid unnecessary dependencies, and report files changed, checks actually performed, risks and open decisions.

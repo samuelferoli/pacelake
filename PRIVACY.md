@@ -1,43 +1,42 @@
 # Privacy policy
 
-**Effective date:** 2026-10-28
+**Effective date:** 2026-12-03 (previous version: 2026-10-28)
 
-This policy covers Pacelake, a personal, single-user application built by Samuel Fernandes as a data engineering project.
+This policy covers Pacelake, a personal, single-user data project built by Samuel Fernandes.
 
 ## Who uses it
 
-The application is used only by its owner. It is not offered to other athletes. Do not authorize it with your Intervals.icu account.
+The project processes only its owner's data. It is not offered to other athletes. Do not authorize the Pacelake Intervals.icu application with your account.
 
 ## What data it accesses
 
-With the owner's authorization, the application reads from Intervals.icu:
+Using the owner's own credentials, the project reads from Intervals.icu:
 
-- Activity data, such as type, date, duration, heart rate, and other activity measurements.
-- Wellness data, such as sleep, resting heart rate, and other daily measurements.
+- Activity data, such as type, date, duration, heart rate and other activity measurements.
+- Wellness data, such as sleep, resting heart rate and other daily measurements.
+- Athlete settings needed to interpret those measurements, such as heart rate zones.
 
-It requests read-only access. It does not create, change, or delete anything in Intervals.icu.
-
-It also stores workout details the owner enters manually, such as exercises and sets.
+The pipeline only reads. It does not create, change or delete anything in Intervals.icu.
 
 ## How the data is used
 
-The data is used only to process, analyze, and display the owner's own training and wellness information.
+Only to process, analyze and display the owner's own training and wellness information.
 
 ## Where the data is stored
 
-The data is stored in cloud services controlled by the owner, such as cloud storage and a database used by the application. It is not stored in this public repository. Examples in the repository use synthetic data.
+In a Databricks Free Edition workspace controlled by the owner, using Databricks-managed storage. The data is not stored in this public repository. Examples and tests in the repository use synthetic data.
 
 ## Sharing
 
-The data is not sold, shared with, or disclosed to third parties. The only external parties involved are the infrastructure providers that host the owner's services.
+The data is not sold, shared or disclosed to third parties. The only external parties involved are the providers that host the owner's services (Intervals.icu and Databricks).
 
 ## Retention and deletion
 
-The data is kept while the project is active. The owner can delete it at any time. Detailed retention rules have not been defined yet.
+The data is kept while the project is active. The owner can delete it at any time. Detailed retention rules are an open question (Q10).
 
 ## Revoking access
 
-Access can be revoked at any time from the Intervals.icu settings. After revocation, the application can no longer read new data from Intervals.icu.
+The owner can revoke the API key at any time from the Intervals.icu settings. After revocation the pipeline can no longer read new data.
 
 ## Contact
 
@@ -45,4 +44,4 @@ Questions about this policy can be raised through this repository's issues on Gi
 
 ## Changes
 
-Changes to this policy are recorded in this repository's history.
+Changes to this policy are recorded in this repository's history. The 2026-12-03 version reflects the move from Azure services to Databricks Free Edition and the deferral of the web application.

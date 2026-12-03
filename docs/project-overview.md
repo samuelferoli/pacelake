@@ -1,74 +1,62 @@
 # Pacelake
 
-A personal training and wellness application built around a data engineering pipeline.
+A personal training and wellness data pipeline: Intervals.icu activities and wellness, processed with PySpark into a Delta medallion lakehouse on Databricks Free Edition, and served through a dashboard.
 
-Pacelake is a temporary working name for this personal project.
+**Status:** platform selected and source access verified from Databricks (2026-12-03). Pipeline code has not been written yet.
 
-**Status:** early documentation and feasibility review. The application and pipeline have not been implemented.
-
-**Project owner:** Samuel Fernandes. English is the working language for discussions, code, documentation, and development artifacts.
+**Project owner:** Samuel Fernandes. English is the working language.
 
 ## Purpose
 
-Make training and wellness data easier to understand while learning to build and operate a complete data lifecycle: ingestion, storage, processing, quality checks, analytical modeling, and delivery to an application.
+Make training and wellness data easier to understand while learning to build and operate a complete data lifecycle: ingestion, raw retention, processing, quality checks, dimensional modeling, orchestration, CI/CD and consumption.
 
-The project uses real personal data from Intervals.icu. Exercises, sets, repetitions, loads, and goals will be entered directly in the application.
+## Stack
 
-## Current direction
-
-| Responsibility | Technology or approach | Status |
+| Responsibility | Choice | Status |
 | --- | --- | --- |
-| Activity and wellness source | Intervals.icu API, receiving data directly from Zepp | Reads verified; unattended wellness refresh still to verify |
-| Ingestion and integration | Python, on an Azure Function receiving Intervals.icu webhooks | Python selected; Azure Function proposed (D15) |
-| Lakehouse | Delta Lake with bronze, silver, and gold layers | Selected architectural direction |
-| Processing | PySpark and Delta Lake in an on-demand Azure Container Apps job | PySpark selected (D14); job environment proposed (D15) |
-| Lake storage | ADLS Gen2 | Selected (D09); access and cost to be confirmed |
-| Processing trigger | Intervals.icu webhook (`ACTIVITY_UPLOADED`) | Preferred; webhook registration on a personal account not yet verified (F03) |
-| Spending ceiling | Up to 20 BRL per month | Accepted (D16) |
-| Application database | PostgreSQL | Selected |
-| Database hosting | Neon Free | Candidate |
-| Application | Django, usable on desktop and mobile | Selected |
-| Application hosting | Vercel Hobby | Candidate |
-| Source control | This GitHub repository | Established |
-
-No production deployment, cost measurement, refresh-time target, or final physical data model exists yet. These documents distinguish selected directions from proposals.
+| Source | Intervals.icu API (data from Zepp), personal API key | Verified, including from Databricks (F10) |
+| Platform | Databricks Free Edition, serverless | Accepted (D20) |
+| Ingestion | Python, scheduled batch with lookback window | Accepted (D21); window size open (Q17) |
+| Raw storage | Unity Catalog managed volume, append-only JSON | Accepted (D17, D18) |
+| Processing | PySpark (bronze, silver), Spark SQL (gold), Delta Lake | Accepted (D14, D22) |
+| Data model | Activity and daily grains, dimensional gold | Proposed ([data model](data-model.md)) |
+| Orchestration | Databricks Job, daily | Accepted direction; schedule open (Q18) |
+| Secrets | Databricks secret scope | Proposed (D25) |
+| CI/CD | GitHub Actions and Databricks Asset Bundles | Proposed (D26) |
+| Dashboard | Databricks AI/BI dashboard | Proposed (D27) |
+| Cost | Zero; ceiling 20 BRL per month | Accepted (D16) |
 
 ## What has been verified
 
-Samuel has verified the following in his own account:
-
-- Historical activities imported from the direct Amazfit/Zepp connection into Intervals.icu.
-- Newly recorded activities subsequently appeared in Intervals.icu.
-- The activities API returned real activity records with Zepp as their source.
-- The wellness API returned records containing sleep and other daily measurements.
-
-These checks do not yet establish a fully unattended pipeline, a measured delivery delay, or compatibility with the Azure-based stack.
+- Historical and new Zepp activities reach Intervals.icu.
+- The activities and wellness endpoints return real records.
+- A Databricks Free Edition serverless notebook can call the Intervals.icu API (2026-12-03).
 
 ## Documentation
 
 Start with the [documentation guide](README.md).
 
-- [Project brief and scope](project-brief.md)
-- [Proposed architecture](architecture.md)
-- [Data sources and observations](data-sources.md)
+- [Project brief](project-brief.md)
+- [Architecture](architecture.md)
+- [Data sources](data-sources.md)
+- [Data model (proposal)](data-model.md)
 - [Decisions and open questions](decisions.md)
+- [ADR 0001: Databricks Free Edition](adr/0001-databricks-free-edition.md)
 - [Feasibility checks](feasibility.md)
-- [Proposed delivery stages](roadmap.md)
+- [Delivery stages](roadmap.md)
 - [Contribution and learning workflow](CONTRIBUTING.md)
 - [Instructions for AI assistants](AGENTS.md)
 
 ## Development status
 
-There are no installation or execution instructions yet because application code, dependencies, and infrastructure have not been created. Add verified instructions as each component becomes runnable.
+No runnable code yet. Setup instructions will be added as each component becomes runnable and verified.
 
-The next step is a human review of these documents, followed by the feasibility checks that determine whether the proposed Azure-based stack can support the project within the spending ceiling.
+Next steps: the Stage 1 feasibility checks (secret scope, volume, MERGE, scheduled job) and the Stage 2 data model decisions, in parallel.
 
 ## Public portfolio and private data
 
-This repository will explain the architecture, decisions, code, and verification evidence. Real health data, GPS routes, credentials, and database exports must remain private. Public examples should use clearly identified synthetic data.
-
-The application is intended for one personal user. A public demonstration, if created, must use separate synthetic data.
+The repository explains the architecture, decisions, code and verification evidence. Real health data, credentials and exports stay private. Examples and tests use clearly labeled synthetic data.
 
 ## License
 
-No license has been selected. Record the owner's choice before adding a license file.
+Not selected yet (Q11).
