@@ -1,9 +1,18 @@
 # Pacelake
 
-A personal training and wellness application built around a data engineering pipeline: Intervals.icu data processed with PySpark and Delta Lake on Azure, served through a Django application.
+A personal training and wellness data pipeline. Intervals.icu activities and wellness are collected in daily batches, processed with PySpark into a Delta Lake medallion architecture (bronze, silver, gold) on Databricks Free Edition, and served through a dashboard.
 
-**Status:** early documentation and feasibility review. The application and pipeline have not been implemented.
+```
+Intervals.icu API → landing (raw JSON) → bronze → silver → gold → dashboard
+                    └──────────── Databricks Free Edition ────────────┘
+```
+
+**Status:** platform selected and API access from Databricks verified (2026-12-03). The pipeline has not been implemented yet.
+
+**Stack:** Python, PySpark, Spark SQL, Delta Lake, Unity Catalog, Databricks Jobs, GitHub Actions, Databricks Asset Bundles.
 
 - [Project overview](docs/project-overview.md)
-- [Documentation guide](docs/README.md)
+- [Architecture](docs/architecture.md)
+- [Decisions](docs/decisions.md)
+- [Roadmap](docs/roadmap.md)
 - [Privacy policy](PRIVACY.md)

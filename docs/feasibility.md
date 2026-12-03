@@ -1,66 +1,56 @@
 # Feasibility checks
 
-**Status:** proposed checks; none of the platform integration checks below has run.  
-**Last updated:** 2026-10-28
+**Status:** F10 passed; the remaining Free Edition checks have not run.  
+**Last updated:** 2026-12-03
 
 ## Purpose
 
-Determine whether the candidate Azure-based stack can support event-driven ingestion and an independently accessible application within the spending ceiling (D16) before committing to a detailed implementation plan.
+Confirm that each part of the Free Edition pipeline works before building on it. Each check is small and disposable; it is not permission to build the whole pipeline.
 
-Existing source API reads are documented in [data sources](data-sources.md). They do not establish connectivity from a hosted collector or Azure.
+## Recording evidence
 
-## Acceptance evidence
+Record date, environment, method, expected and observed behavior, status (passed, failed, blocked, not run) and a sanitized evidence reference. Never commit real responses or secrets.
 
-Record the execution date, environment, method, result, limitations, and a sanitized evidence reference for each check. Use passed, failed, blocked, or not run. Record actual observed delays; do not invent a target.
+## Current checks
 
-| ID | Check | Evidence needed | Current status |
+| ID | Check | Evidence needed | Status |
 | --- | --- | --- | --- |
-| F01 | Access Intervals.icu from the candidate Azure environment | Authenticated activity and wellness reads from an Azure Function with secrets kept private; document access restrictions | Not run |
-| F02 | Deliver a complete file to ADLS Gen2 | A synthetic file written by the Azure Function and read back from the intended container using a supported mechanism; no incomplete file is visible to readers | Not run |
-| F03 | Register and receive an Intervals.icu webhook on a personal account | OAuth app approved and authorized for Samuel's account; an `ACTIVITY_UPLOADED` and a `WELLNESS_UPDATED` event for a real or test activity reaches an HTTPS endpoint; secret verification, 2xx handling, retry, and duplicate delivery behavior recorded; observed delay recorded | Not run |
-| F04 | Run PySpark and Delta on ADLS in an on-demand job | A container job starts from the receiving function (or Event Grid), reads a small synthetic batch from ADLS, writes Delta tables, and exits; repeat processing has defined duplicate behavior; start-up and run time recorded | Not run |
-| F05 | Publish results to hosted PostgreSQL | A synthetic output can be written, read, and safely republished from the processing job (for example over JDBC to Neon) | Not run |
-| F06 | Host Django independently | A minimal authenticated application can read/write synthetic records on Vercel and Neon from desktop and mobile without the owner's computer | Not run |
-| F07 | Refresh wellness unattended | With normal watch-to-Zepp sync and without visiting the Intervals.icu website, API reads show a newly available wellness measurement | Not run |
-| F08 | Observe resource use and cost against the ceiling | Current Azure pricing and free grants checked for Storage, Functions, and Container Apps jobs; a hard spending cap or equivalent control is in place; representative small runs have recorded consumption and cost below 20 BRL per month (D16) | Not run |
-| F09 | Fallback trigger (only if F03 fails) | A timer-triggered poll or GitHub Actions workflow collects new activities and starts the same processing path; observed delay recorded | Not run |
+| F07 | Refresh wellness unattended | With normal watch-to-Zepp sync and without visiting the Intervals.icu website, a new day's wellness appears through the API | Not run |
+| F10 | Reach Intervals.icu from Free Edition serverless compute | Authenticated API call from a serverless notebook returns HTTP 200 | **Passed** 2026-12-03 (Samuel; `GET /api/v1/athlete/{id}`) |
+| F11 | Store and read the API key from a secret scope | Scope created with the Databricks CLI; `dbutils.secrets.get` works in a notebook and in a job; value is redacted in output | Not run |
+| F12 | Write and read raw files in a Unity Catalog volume | A synthetic JSON file is written to the landing volume by a job task and read back with PySpark | Not run |
+| F13 | MERGE into managed Delta tables on serverless compute | A synthetic batch merged twice yields the same row count; an updated record replaces the old version | Not run |
+| F14 | Run a scheduled multi-task job unattended | A job with two dependent tasks runs on schedule without the owner online; run history and failure notification are visible | Not run |
+| F15 | Deploy the job from GitHub Actions with an Asset Bundle | `databricks bundle validate` and `deploy` succeed from a workflow using a token stored as a GitHub secret | Not run |
+| F16 | Build a dashboard on the free SQL warehouse | An AI/BI dashboard reads a synthetic gold table and refreshes | Not run |
+| F17 | Backfill full history within rate limits | The ingestion code retrieves all available history, honoring `Retry-After`, without exceeding the daily limit | Not run |
 
-A proof should be disposable and small. It is not permission to implement the entire application, provision paid infrastructure, or invent production business rules.
+## Retired checks
+
+These belonged to the Azure-based design (superseded on 2026-12-03, see [ADR 0001](adr/0001-databricks-free-edition.md)). None had run.
+
+| ID | Check | Reason retired |
+| --- | --- | --- |
+| F01 | Access Intervals.icu from Azure | Replaced by F10 |
+| F02 | Deliver a complete file to ADLS Gen2 | No ADLS; replaced by F12 |
+| F03 | Register and receive a webhook | Webhooks not used (D21) |
+| F04 | Run PySpark and Delta on ADLS in an on-demand job | Replaced by F13 and F14 |
+| F05 | Publish results to hosted PostgreSQL | Application deferred |
+| F06 | Host Django independently | Application deferred |
+| F08 | Observe cost against the ceiling | Free Edition has no cost; watch fair-use quotas instead |
+| F09 | Fallback trigger | Batch polling is the main mechanism |
 
 ## If a check fails
 
-- Identify whether the failure is a configuration issue, a source limitation, or a platform restriction.
-- Capture the exact restriction without exposing secrets.
-- Compare the smallest alternatives.
-- Bring material architecture or budget decisions to Samuel.
+Identify whether it is configuration, a source limitation or a platform restriction. Capture the restriction without exposing secrets, compare the smallest alternatives, and bring material choices to Samuel. Known fallbacks:
 
-Possible alternatives include scheduled polling, GitHub Actions, an Event Grid trigger on blob creation, or an external publisher. These are hypotheses until tested. Do not solve platform restrictions by publishing private data.
+- F10 or F11 fails later: ingest with a scheduled GitHub Actions workflow and upload files to the volume through the Databricks Files API.
+- F15 fails: deploy with the Databricks CLI from the owner's computer and keep the bundle in Git.
+- F16 fails: Streamlit reading gold through the Databricks SQL connector.
 
-## Important boundaries
+## Wellness refresh risk
 
-### Webhooks and delivery
-
-The Intervals.icu OAuth application form states that webhooks require an OAuth app; a personal API key cannot receive them. Applications are reviewed manually. The form requires a name, description, website, privacy policy, platforms, and categories. A pending app cannot complete the OAuth flow, so webhook delivery to Samuel's own account depends on approval. Webhook URLs (HTTPS only), an authorization header, and event types are configured on the app. Documented behavior to verify rather than assume: activity webhooks are not delivered for Strava activities; a non-2xx response causes a retry; duplicates can occur; some events (for example `ACTIVITY_ANALYZED`) are sent after a delay of about 60 seconds.
-
-The pipeline starts when Intervals.icu has the activity. The delay before that (watch to Zepp app to Intervals.icu) is outside its control and should be observed, not targeted.
-
-The receiving endpoint should acknowledge quickly, write the payload as a complete file, and leave processing to the job. Verify whether overwrites are detected and how incomplete writes are avoided.
-
-### Wellness
-
-Prior historical reads succeeded. Wellness uses the `WELLNESS_UPDATED` webhook plus a safety-net poll (Q15). The webhook fires only when Intervals.icu receives new data, so the synchronization risk below still applies. Ongoing unattended wellness refresh remains uncertain. A forum report indicates website visits affected synchronization for some users. Test current account behavior; do not assume the report proves a current universal limitation.
-
-### Cost and availability
-
-Azure services bill by usage, and some offer free monthly grants. Check current prices and grants before enabling anything (F08); they change. The approved ceiling is 20 BRL per month (D16). A budget alert alone is not a spending cap.
-
-If the stack cannot stay within the ceiling, document the trade-off and bring the choice to Samuel.
-
-## Completion rule
-
-The candidate architecture can be accepted when its required integration path has passed and Samuel has decided how to handle any exceptions. A failed preferred trigger does not automatically invalidate the whole project, but its replacement requires a recorded decision.
-
-Before detailed implementation, choose the initial business questions, refresh target, hosting approach, authentication approach, and cost boundary. See the [decision log](decisions.md).
+A forum report says some Zepp users only received sleep data after visiting the Intervals.icu website. F07 tests this in the owner's account; it is not assumed to affect every account.
 
 ## Suggested evidence entry
 
@@ -77,10 +67,8 @@ Before detailed implementation, choose the initial business questions, refresh t
 
 ## References
 
-- [Intervals.icu API Integration Cookbook (webhooks)](https://forum.intervals.icu/t/intervals-icu-api-integration-cookbook/80090)
-- [Azure Data Lake Storage Gen2 introduction](https://learn.microsoft.com/en-us/azure/storage/blobs/data-lake-storage-introduction)
-- [Azure Container Apps jobs](https://learn.microsoft.com/en-us/azure/container-apps/jobs)
-- [Azure Blob Storage events](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blob-event-overview)
-- [Django on Vercel](https://vercel.com/docs/frameworks/full-stack/django)
-- [Neon pricing](https://neon.com/pricing)
+- [Databricks Free Edition limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)
+- [Serverless compute limitations](https://docs.databricks.com/aws/en/compute/serverless/limitations)
+- [Workspace secret scopes](https://docs.databricks.com/aws/en/security/secrets/workspace-secret-scopes)
+- [CI/CD with Asset Bundles and GitHub Actions](https://docs.databricks.com/aws/dev-tools/ci-cd/github)
 - [Wellness synchronization discussion](https://forum.intervals.icu/t/wellness-data-sleep-only-syncs-from-zepp-after-manual-web-login/122754)

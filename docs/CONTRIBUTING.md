@@ -21,7 +21,7 @@ This is a proposed development workflow, not permission for an assistant to comp
 
 ## Changes and review
 
-Use focused branches and pull requests to keep changes reviewable. Branch naming, issue labels, milestones, and required automated checks have not been established yet.
+Use focused branches and pull requests to keep changes reviewable. Branches use a type prefix (`docs/`, `feat/`, `fix/`, `chore/`). Issues use the labels `decision`, `design`, `feasibility`, `ingestion`, `transformation`, `orchestration` and `documentation`, and belong to the milestone of their [delivery stage](roadmap.md). Required automated checks will be defined with the CI workflow (D26).
 
 A pull request should explain:
 
@@ -43,7 +43,7 @@ Before accepting a metric, document its purpose, grain, inputs, units, missing-v
 
 Use synthetic data in committed fixtures, examples, screenshots, and demonstrations. Do not publish credentials, raw personal API responses, route coordinates, or database exports.
 
-The real application requires personal authentication even though it has only one intended user. The authentication design remains open.
+Tests and fixtures use synthetic data that mimics the Intervals.icu field names. Never copy real responses from the landing volume into the repository.
 
 ## Verification
 
